@@ -396,7 +396,10 @@ jobs:
           branch_args=(--branch "${branch}")
         fi
 
+        # --disable-search: without it, the CLI also finds the NUnit
+        # test-results-*.xml files, which Codecov cannot parse.
         codecovcli do-upload \
+          --disable-search \
           --report-type test_results \
           --flag "${{ parameters.os_name }}-Python-${{ parameters.python_version }}" \
           "${file_args[@]}" \
