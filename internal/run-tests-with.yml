@@ -16,9 +16,6 @@ parameters:
   # All parameters are mandatory: run-tests.yml provides them all, including
   # the default values.
 
-  - name: codecov_download_url
-    type: string
-
   - name: os_name
     type: string
     # Pretty name for the OS.
@@ -101,6 +98,10 @@ jobs:
   pool:
     vmImage: ${{ parameters.vm_image }}
   variables:
+  # Provides CODECOV_TOKEN for both coverage uploads (codecovcli upload-process)
+  # and test results uploads (codecovcli do-upload --report-type test_results).
+  # Both are now core features of the pipeline.
+  - group: codecov.io
   # The OS and Python version of this job, for the steps and environment
   # variables of the repository, e.g. $(tk_ci_os_name) gives Linux.
   - name: tk_ci_os_name
@@ -126,14 +127,18 @@ jobs:
       packages:
       - pytest
       - pytest-cov
+      # Azure Pipelines test results, in NUnit format.
       - pytest-nunit
+      # Uploads the coverage to codecov.io. pip picks the last release that
+      # supports the Python version, e.g. 11.3.1 for Python 3.9.
+      - codecov-cli
       - ${{ if eq(parameters.toolkit, true) }}:
         - ${{ parameters.qt_wrapper }}
       # Inserting a parameter that is a list into another list flattens
       # the result instead of nesting it.
       # E.g. given a pip_requirements parameter set to [Qt.py, numpy], the packages
       # parameter will end up as
-      # - pytest, pytest-cov, pytest-nunit
+      # - pytest, pytest-cov, pytest-nunit, codecov-cli
       # - PySide2
       # - Qt.py
       # - numpy
@@ -240,6 +245,7 @@ jobs:
           $PYTEST_COV_ARGS \
           --durations=0 \
           --nunit-xml=test-results-main.xml \
+          --junitxml=codecov-junit-main.xml \
           --verbose ${{ join(' ', parameters.pytest_args) }}
     env:
       CI: 1
@@ -317,17 +323,86 @@ jobs:
   - task: Bash@3
     displayName: Uploading coverage to Codecov.io
     condition: and(succeeded(), eq('${{ parameters.coverage }}', 'true'))
-    # Upload the code coverage result to codecov.io using the binary uploader.
-    # Use flags to identify coverage from each OS/Python combination for proper
-    # merging.
+    # Upload the code coverage result to codecov.io using the Codecov CLI.
+    # One flag per upload identifies the OS/Python combination for proper merging.
     inputs:
       targetType: inline
       script: |
         set -e
-        curl --remote-name --silent "${{ parameters.codecov_download_url }}"
-        chmod +x codecov
-        ./codecov  \
+
+        branch_args=()
+        if [ -n "${SYSTEM_PULLREQUEST_SOURCEBRANCH}" ]; then
+          # Pull request builds check out refs/pull/<number>/merge, so give
+          # Codecov the name of the pull request branch.
+          branch="${SYSTEM_PULLREQUEST_SOURCEBRANCH#refs/heads/}"
+
+          if [ "${SYSTEM_PULLREQUEST_ISFORK}" = "True" ]; then
+            # Azure does not give secrets to builds of pull requests from
+            # forks. Codecov accepts uploads without a token for branches
+            # named <fork-owner>:<branch>.
+            fork_owner=$(echo "${SYSTEM_PULLREQUEST_SOURCEREPOSITORYURI}" | sed -E 's#^https://github.com/([^/]+)/.*$#\1#')
+            branch="${fork_owner:-fork}:${branch}"
+            unset CODECOV_TOKEN
+          fi
+
+          branch_args=(--branch "${branch}")
+        fi
+
+        codecovcli upload-process \
+          --disable-search \
           --file coverage.xml \
-          --flags ${{ parameters.os_name }} \
-          --flags "Python-${{ parameters.python_version }}" \
+          --flag "${{ parameters.os_name }}-Python-${{ parameters.python_version }}" \
           --name "Tested on ${{ parameters.os_name }} with Python ${{ parameters.python_version }}" \
+          "${branch_args[@]}"
+    env:
+      # Secret variables must be mapped explicitly. In fork builds, the
+      # secret is not set and this is the literal "$(CODECOV_TOKEN)" string,
+      # hence the unset above.
+      CODECOV_TOKEN: $(CODECOV_TOKEN)
+
+  - task: Bash@3
+    displayName: Uploading test results to Codecov.io
+    condition: succeededOrFailed()
+    # Upload the JUnit test results to codecov.io using the Codecov CLI, for
+    # test analytics. Azure gets the NUnit report (test-results*.xml), which
+    # Codecov cannot parse, so Codecov gets its own codecov-junit-*.xml files.
+    inputs:
+      targetType: inline
+      script: |
+        set -e
+
+        files=(codecov-junit-*.xml)
+        if [ ! -f "${files[0]}" ]; then
+          echo "No JUnit test results file found, skipping upload"
+          exit 0
+        fi
+
+        file_args=()
+        for f in "${files[@]}"; do
+          file_args+=(--file "$f")
+        done
+
+        branch_args=()
+        if [ -n "${SYSTEM_PULLREQUEST_SOURCEBRANCH}" ]; then
+          branch="${SYSTEM_PULLREQUEST_SOURCEBRANCH#refs/heads/}"
+
+          if [ "${SYSTEM_PULLREQUEST_ISFORK}" = "True" ]; then
+            # Same tokenless fork handling as the coverage upload.
+            fork_owner=$(echo "${SYSTEM_PULLREQUEST_SOURCEREPOSITORYURI}" | sed -E 's#^https://github.com/([^/]+)/.*$#\1#')
+            branch="${fork_owner:-fork}:${branch}"
+            unset CODECOV_TOKEN
+          fi
+
+          branch_args=(--branch "${branch}")
+        fi
+
+        # --disable-search: without it, the CLI also finds the NUnit
+        # test-results-*.xml files, which Codecov cannot parse.
+        codecovcli do-upload \
+          --disable-search \
+          --report-type test_results \
+          --flag "${{ parameters.os_name }}-Python-${{ parameters.python_version }}" \
+          "${file_args[@]}" \
+          "${branch_args[@]}"
+    env:
+      CODECOV_TOKEN: $(CODECOV_TOKEN)
