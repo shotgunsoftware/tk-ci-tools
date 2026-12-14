@@ -102,12 +102,10 @@ jobs:
   # and test results uploads (codecovcli do-upload --report-type test_results).
   # Both are now core features of the pipeline.
   - group: codecov.io
-  # Provides the app ID and private key of a GitHub App with no permission,
-  # used to authenticate the Python download below.
-  - group: github-app-ci-downloads
-  # Receives the GitHub App token. Empty by default, so the Python download
-  # stays anonymous when the token is not retrieved, e.g. for forks.
-  - name: tk_ci_github_token
+  # Receives the GitHub App token of configure-git.yml. Empty by default, so the
+  # Python download stays anonymous when the token is not retrieved, e.g. for
+  # pull requests from forks, which get no secrets.
+  - name: GITHUB_ACCESS_TOKEN
     value: ''
   # The OS and Python version of this job, for the steps and environment
   # variables of the repository, e.g. $(tk_ci_os_name) gives Linux.
@@ -125,20 +123,17 @@ jobs:
 
   # Anonymous GitHub API calls are limited per IP address, and the hosted agents
   # share theirs. Python versions missing from the image, like 3.9, are
-  # downloaded from GitHub, so authenticate that download with a token. Pull
-  # requests from forks get no secrets: they download anonymously.
-  # The token script needs a Python: 3.13 comes with the image, no download.
+  # downloaded from GitHub, so authenticate that download with the token of the
+  # Toolkitty App (deploy-secrets group). The token script needs a Python: 3.13
+  # comes with the image, no download.
   - task: UsePythonVersion@0
     displayName: Use Python 3.13 to get the GitHub token
     condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
     inputs:
       versionSpec: 3.13
 
-  - template: github-app-token.yml
+  - template: configure-git.yml
     parameters:
-      app_id: $(gh.app.ci-downloads.app.id)
-      private_key: $(gh.app.ci-downloads.app.private.key)
-      output_variable: tk_ci_github_token
       condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
 
   # Switch to the right Python Version.
@@ -146,7 +141,7 @@ jobs:
     displayName: Use Python ${{ parameters.python_version }}
     inputs:
       versionSpec: ${{ parameters.python_version }}
-      githubToken: $(tk_ci_github_token)
+      githubToken: $(GITHUB_ACCESS_TOKEN)
 
   - template: pip-install-packages.yml
     parameters:
