@@ -102,15 +102,17 @@ jobs:
   # and test results uploads (codecovcli do-upload --report-type test_results).
   # Both are now core features of the pipeline.
   - group: codecov.io
+
   # Provides the app ID and private key of a GitHub App with no permission,
   # used to authenticate the Python download below. Only the Azure projects
   # listed here have the group: other consumers download anonymously.
-  - ${{ if in(variables['System.TeamProject'], 'Toolkit', 'Python API', 'ShotGrid Jira Bridge') }}:
-    - group: github-app-ci-downloads
+  - group: github-app-ci-downloads
+
   # Receives the GitHub App token. Empty by default, so the Python download
   # stays anonymous when the token is not retrieved, e.g. for forks.
   - name: tk_ci_github_token
     value: ''
+
   # The OS and Python version of this job, for the steps and environment
   # variables of the repository, e.g. $(tk_ci_os_name) gives Linux.
   - name: tk_ci_os_name
@@ -142,15 +144,10 @@ jobs:
 
     - template: github-app-token.yml
       parameters:
-
         app_id: $(gh.app.ci-downloads.app.id)
-
         private_key: $(gh.app.ci-downloads.app.private.key)
-
         output_variable: tk_ci_github_token
-
         condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
-
         continue_on_error: true
 
   # Switch to the right Python Version.
