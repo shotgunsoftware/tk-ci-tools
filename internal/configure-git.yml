@@ -16,6 +16,9 @@ steps:
     output_variable: GITHUB_ACCESS_TOKEN
     condition: succeeded()
 
+    # Keep the Python the release selected.
+    use_python: false
+
 - task: Bash@3
   displayName: Configure git local account
   env:

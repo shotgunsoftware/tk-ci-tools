@@ -9,7 +9,9 @@
 # not expressly granted therein are reserved by Shotgun Software Inc.
 
 # Gets a one hour installation token of a GitHub App installed on
-# shotgunsoftware and stores it in a secret variable. Needs a Python on the PATH.
+# shotgunsoftware and stores it in a secret variable. Needs a Python on the PATH:
+# by default the template selects the newest one of the image (3.x), which stays
+# on the PATH for the following steps.
 
 parameters:
   - name: app_id
@@ -33,7 +35,22 @@ parameters:
     default: false
     # True to let the job go on when a step fails, e.g. when the token is optional.
 
+  - name: use_python
+    type: boolean
+    default: true
+
+    # True to select the newest Python of the image first. False when the job
+    # already selected the Python to keep, e.g. a release.
+
 steps:
+- ${{ if eq(parameters.use_python, true) }}:
+  - task: UsePythonVersion@0
+    displayName: Use the newest Python to get the GitHub token
+    condition: ${{ parameters.condition }}
+    continueOnError: ${{ parameters.continue_on_error }}
+    inputs:
+      versionSpec: 3.x
+
 - task: Bash@3
   displayName: Install Python dependencies
   condition: ${{ parameters.condition }}

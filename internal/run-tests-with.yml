@@ -130,17 +130,10 @@ jobs:
   # share theirs. Python versions missing from the image, like 3.9, are
   # downloaded from GitHub, so authenticate that download with a token. Pull
   # requests from forks get no secrets: they download anonymously.
-  # The token script needs a Python: the newest one of the image (3.x), so no
+  # The template selects the newest Python of the image for its script (3.x): no
   # download and no version to maintain.
   # A failure here must not fail the tests: they fall back to an anonymous
   # download, or to the Python of the image.
-  - task: UsePythonVersion@0
-    displayName: Use the newest Python to get the GitHub token
-    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
-    continueOnError: true
-    inputs:
-      versionSpec: 3.x
-
   - template: github-app-token.yml
     parameters:
       app_id: $(gh.app.ci-downloads.app.id)
