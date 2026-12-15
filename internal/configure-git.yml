@@ -15,9 +15,7 @@ steps:
     private_key: $(gh.app.toolitty.app.private.key)
     output_variable: GITHUB_ACCESS_TOKEN
     condition: succeeded()
-
-    # Keep the Python the release selected.
-    use_python: false
+    set_python: false # Keep the Python environment previously selected
 
 - task: Bash@3
   displayName: Configure git local account

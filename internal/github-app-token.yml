@@ -30,31 +30,23 @@ parameters:
     type: string
     # Condition of the steps, e.g. succeeded().
 
-  - name: continue_on_error
-    type: boolean
-    default: false
-    # True to let the job go on when a step fails, e.g. when the token is optional.
-
-  - name: use_python
+  - name: set_python
     type: boolean
     default: true
-
     # True to select the newest Python of the image first. False when the job
     # already selected the Python to keep, e.g. a release.
 
 steps:
-- ${{ if eq(parameters.use_python, true) }}:
-  - task: UsePythonVersion@0
-    displayName: Use the newest Python to get the GitHub token
-    condition: ${{ parameters.condition }}
-    continueOnError: ${{ parameters.continue_on_error }}
-    inputs:
-      versionSpec: 3.x
+# Always listed in the job: skipped, not removed, when set_python is false.
+- task: UsePythonVersion@0
+  displayName: Use the newest Python to get the GitHub token
+  condition: and(${{ parameters.condition }}, eq('${{ parameters.set_python }}', 'true'))
+  inputs:
+    versionSpec: 3.x
 
 - task: Bash@3
   displayName: Install Python dependencies
   condition: ${{ parameters.condition }}
-  continueOnError: ${{ parameters.continue_on_error }}
   inputs:
     targetType: inline
     script: pip install -U cryptography requests PyJWT
@@ -62,7 +54,6 @@ steps:
 - task: PythonScript@0
   displayName: Generate GitHub App Token
   condition: ${{ parameters.condition }}
-  continueOnError: ${{ parameters.continue_on_error }}
   env:
     GH_APP_ID: ${{ parameters.app_id }}
     GH_APP_PRIVATE_KEY: ${{ parameters.private_key }}
