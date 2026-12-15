@@ -14,24 +14,35 @@
 parameters:
   - name: app_id
     type: string
+
     # ID of the GitHub App, e.g. $(gh.app.toolitty.app.id).
 
   - name: private_key
     type: string
+
     # Private key of the GitHub App, e.g. $(gh.app.toolitty.app.private.key).
 
   - name: output_variable
     type: string
+
     # Name of the secret variable receiving the token, e.g. GITHUB_ACCESS_TOKEN.
 
   - name: condition
     type: string
+
     # Condition of the steps, e.g. succeeded().
+
+  - name: continue_on_error
+    type: boolean
+    default: false
+
+    # True to let the job go on when a step fails, e.g. when the token is optional.
 
 steps:
 - task: Bash@3
   displayName: Install Python dependencies
   condition: ${{ parameters.condition }}
+  continueOnError: ${{ parameters.continue_on_error }}
   inputs:
     targetType: inline
     script: pip install -U cryptography requests PyJWT
@@ -39,6 +50,7 @@ steps:
 - task: PythonScript@0
   displayName: Generate GitHub App Token
   condition: ${{ parameters.condition }}
+  continueOnError: ${{ parameters.continue_on_error }}
   env:
     GH_APP_ID: ${{ parameters.app_id }}
     GH_APP_PRIVATE_KEY: ${{ parameters.private_key }}

@@ -103,8 +103,10 @@ jobs:
   # Both are now core features of the pipeline.
   - group: codecov.io
   # Provides the app ID and private key of a GitHub App with no permission,
-  # used to authenticate the Python download below.
-  - group: github-app-ci-downloads
+  # used to authenticate the Python download below. Only the Azure projects
+  # listed here have the group: other consumers download anonymously.
+  - ${{ if in(variables['System.TeamProject'], 'Toolkit', 'Python API', 'ShotGrid Jira Bridge') }}:
+    - group: github-app-ci-downloads
   # Receives the GitHub App token. Empty by default, so the Python download
   # stays anonymous when the token is not retrieved, e.g. for forks.
   - name: tk_ci_github_token
@@ -128,18 +130,28 @@ jobs:
   # downloaded from GitHub, so authenticate that download with a token. Pull
   # requests from forks get no secrets: they download anonymously.
   # The token script needs a Python: 3.13 comes with the image, no download.
-  - task: UsePythonVersion@0
-    displayName: Use Python 3.13 to get the GitHub token
-    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
-    inputs:
-      versionSpec: 3.13
-
-  - template: github-app-token.yml
-    parameters:
-      app_id: $(gh.app.ci-downloads.app.id)
-      private_key: $(gh.app.ci-downloads.app.private.key)
-      output_variable: tk_ci_github_token
+  # A failure here must not fail the tests: they fall back to an anonymous
+  # download, or to the Python of the image.
+  - ${{ if in(variables['System.TeamProject'], 'Toolkit', 'Python API', 'ShotGrid Jira Bridge') }}:
+    - task: UsePythonVersion@0
+      displayName: Use Python 3.13 to get the GitHub token
       condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+      continueOnError: true
+      inputs:
+        versionSpec: 3.13
+
+    - template: github-app-token.yml
+      parameters:
+
+        app_id: $(gh.app.ci-downloads.app.id)
+
+        private_key: $(gh.app.ci-downloads.app.private.key)
+
+        output_variable: tk_ci_github_token
+
+        condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+
+        continue_on_error: true
 
   # Switch to the right Python Version.
   - task: UsePythonVersion@0
