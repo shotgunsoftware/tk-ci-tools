@@ -47,14 +47,19 @@ steps:
 - task: Bash@3
   displayName: Install Python dependencies
   condition: ${{ parameters.condition }}
+  env:
+    # Private folder: the packages must not end up in the Python of the job.
+    DEPS_DIR: $(Agent.TempDirectory)/tk-ci-token-deps
   inputs:
     targetType: inline
-    script: pip install -U cryptography requests PyJWT
+    script: pip install --target "${DEPS_DIR}" cryptography requests PyJWT
 
 - task: PythonScript@0
   displayName: Generate GitHub App Token
   condition: ${{ parameters.condition }}
   env:
+    # Only this step sees the packages installed above.
+    PYTHONPATH: $(Agent.TempDirectory)/tk-ci-token-deps
     GH_APP_ID: ${{ parameters.app_id }}
     GH_APP_PRIVATE_KEY: ${{ parameters.private_key }}
     OUTPUT_VARIABLE: ${{ parameters.output_variable }}
@@ -81,6 +86,7 @@ steps:
       response = requests.get(
         "https://api.github.com/app/installations",
         headers={"Authorization": f"Bearer {jwt_token}"},  # gitleaks:allow
+        timeout=(10, 30),
       )
 
       response.raise_for_status()
@@ -93,6 +99,7 @@ steps:
       response = requests.post(
         f"https://api.github.com/app/installations/{app_installation_id}/access_tokens",
         headers={"Authorization": f"Bearer {jwt_token}"},  # gitleaks:allow
+        timeout=(10, 30),
       )
 
       response.raise_for_status()
