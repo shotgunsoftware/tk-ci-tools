@@ -67,11 +67,19 @@ steps:
     AWS_SECRET_ACCESS_KEY: $(aws.toolkit.access.key)
     GH_ACCESS_TOKEN: $(GITHUB_ACCESS_TOKEN)
     TOOLKITTY_GH_PAT: $(GITHUB_ACCESS_TOKEN)
+    # Set by release.yml. Not set when this template is used on its own.
+    IS_LATEST_RELEASE: $(IS_LATEST_RELEASE)
   inputs:
     targetType: inline
     script: |
+        # The latest GitHub release goes to customers, other tags stay Pending QA.
+        production_ready_option=""
+        if [ "${IS_LATEST_RELEASE}" = "true" ]; then
+            production_ready_option="--production-ready"
+        fi
+
         if [ $(Build.DefinitionName) = tk-core ]; then
-            python ../release_scripts/app_store/core_to_app_store.py --tag $(Build.SourceBranchName)
+            python ../release_scripts/app_store/core_to_app_store.py --tag $(Build.SourceBranchName) ${production_ready_option}
         else
-            python ../release_scripts/app_store/bundle_to_app_store.py --repository $(Build.DefinitionName) --bundle-type "${BUNDLE_TYPE}" --tag $(Build.SourceBranchName)
+            python ../release_scripts/app_store/bundle_to_app_store.py --repository $(Build.DefinitionName) --bundle-type "${BUNDLE_TYPE}" --tag $(Build.SourceBranchName) ${production_ready_option}
         fi

@@ -1,0 +1,39 @@
+# Copyright (c) 2026 Shotgun Software Inc.
+#
+# CONFIDENTIAL AND PROPRIETARY
+#
+# This work is provided "AS IS" and subject to the Shotgun Pipeline Toolkit
+# Source Code License included in this distribution package. See LICENSE.
+# By accessing, using, copying or modifying this work you indicate your
+# agreement to the Shotgun Pipeline Toolkit Source Code License. All rights
+# not expressly granted therein are reserved by Shotgun Software Inc.
+
+# Automates the manual release announcement job, which stays available as a
+# fallback. Expects the release scripts installed by
+# release-to-appstore.yml and IS_LATEST_RELEASE set by release.yml.
+steps:
+- task: Bash@3
+  displayName: Announce the release and publish the documentation
+  # Only the latest GitHub release, set to Production Ready on the App Store.
+  condition: and(succeeded(), eq(variables['IS_LATEST_RELEASE'], 'true'))
+  env:
+    sgtk_app_store_api_server: $(sg.app_store.host)
+    sgtk_app_store_api_user: $(sg.app_store.script.name)
+    sgtk_app_store_api_key: $(sg.app_store.script.key)
+    GH_ACCESS_TOKEN: $(GITHUB_ACCESS_TOKEN)
+    TOOLKITTY_GH_PAT: $(GITHUB_ACCESS_TOKEN)
+    # Read by release_toolkit_component.py, so the secrets stay out of the
+    # command line.
+    DISCOURSE_API_KEY: $(DISCOURSE_API_KEY_PROD)
+    DISCOURSE_USERNAME: $(DISCOURSE_USERNAME_PROD)
+    TOOLKIT_RELEASE_SLACK_WEBHOOK_URL: $(TOOLKIT_RELEASE_SLACK_WEBHOOK_URL)
+  inputs:
+    targetType: inline
+    script: |
+        # Posts on the community forum and on Slack, then publishes the Sphinx
+        # documentation to gh-pages.
+        python ../release_scripts/app_store/release_toolkit_component.py \
+            --announcement \
+            --organization shotgunsoftware \
+            --repository "$(Build.DefinitionName)" \
+            --sg-community-api-username "${DISCOURSE_USERNAME}"

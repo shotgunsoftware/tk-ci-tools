@@ -63,6 +63,85 @@ jobs:
 
     - template: configure-git.yml
 
+    # Only the latest GitHub release goes to customers: its App Store version is
+    # set to Production Ready and it is announced. Other tags, e.g. a fix on an
+    # older version, stay Pending QA. Sets IS_LATEST_RELEASE to true or false.
+    - task: PythonScript@0
+      displayName: Check if the tag is the latest GitHub release
+      env:
+        GH_ACCESS_TOKEN: $(GITHUB_ACCESS_TOKEN)
+        REPOSITORY: $(Build.DefinitionName)
+        TAG: $(Build.SourceBranchName)
+      inputs:
+        scriptSource: inline
+        script: |
+          import json
+          import os
+          import time
+          import typing
+          import urllib.error
+          import urllib.request
+
+
+          def get_latest_release_tag(repository: str, token: str) -> typing.Optional[str]:
+              """Return the tag of the latest GitHub release, None if there is none."""
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/shotgunsoftware/{repository}/releases/latest",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",  # gitleaks:allow
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      return json.load(response)["tag_name"]
+              except urllib.error.HTTPError as e:
+                  if e.code == 404:  # The repository has no release
+                      return None
+                  raise
+
+
+          def is_latest_release(
+              repository: str, tag: str, token: str, attempts: int = 3, delay: int = 20
+          ) -> bool:
+              """
+              Return True if the tag is the latest GitHub release of the repository.
+
+              Retries because the release can be published right after the tag is
+              pushed. Returns False if GitHub cannot be reached.
+              """
+              for attempt in range(1, attempts + 1):
+                  try:
+                      latest_tag = get_latest_release_tag(repository, token)
+                  except (OSError, KeyError, ValueError) as e:
+                      print(f"Could not get the latest release of {repository}: {e}")
+                  else:
+                      if latest_tag == tag:
+                          return True
+                      print(f"The latest release of {repository} is {latest_tag}, not {tag}.")
+
+                  if attempt < attempts:
+                      time.sleep(delay)
+
+              return False
+
+
+          if __name__ == "__main__":
+              repository = os.environ["REPOSITORY"]
+              tag = os.environ["TAG"]
+              is_latest = is_latest_release(repository, tag, os.environ["GH_ACCESS_TOKEN"])
+
+              if is_latest:
+                  print(f"{tag} is the latest release of {repository}.")
+              else:
+                  print(
+                      "##vso[task.logissue type=warning]"
+                      f"{tag} is not the latest release of {repository}: "
+                      "its App Store version stays Pending QA and it is not announced."
+                  )
+
+              print(f"##vso[task.setvariable variable=IS_LATEST_RELEASE]{str(is_latest).lower()}")
+
     # Pushes the bundle to the appstore.
     - template: release-to-appstore.yml
       parameters:
@@ -90,3 +169,7 @@ jobs:
     - template: "update-configuration.yml"
       parameters:
         name: tk-config-rv
+
+    # Announces the latest release and publishes its documentation. Last, so a
+    # failure does not prevent the configurations from being updated.
+    - template: release-toolkit-component.yml
