@@ -22,8 +22,9 @@ steps:
     sgtk_app_store_api_key: $(sg.app_store.script.key)
     GH_ACCESS_TOKEN: $(GITHUB_ACCESS_TOKEN)
     TOOLKITTY_GH_PAT: $(GITHUB_ACCESS_TOKEN)
-    # Read by release_toolkit_component.py, so the secrets stay out of the
-    # command line.
+    # The community forum to post on. The values come from the variable group,
+    # so another forum can be used by changing them there.
+    DISCOURSE_URL: $(DISCOURSE_URL_PROD)
     DISCOURSE_API_KEY: $(DISCOURSE_API_KEY_PROD)
     DISCOURSE_USERNAME: $(DISCOURSE_USERNAME_PROD)
     TOOLKIT_RELEASE_SLACK_WEBHOOK_URL: $(TOOLKIT_RELEASE_SLACK_WEBHOOK_URL)
@@ -36,4 +37,6 @@ steps:
             --announcement \
             --organization shotgunsoftware \
             --repository "$(Build.DefinitionName)" \
+            --sg-community-api-baseurl "${DISCOURSE_URL}" \
+            --sg-community-api-key "${DISCOURSE_API_KEY}" \
             --sg-community-api-username "${DISCOURSE_USERNAME}"
