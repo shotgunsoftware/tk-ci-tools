@@ -122,7 +122,7 @@ The `build-pipeline.yml` template has a few parameters. You can find out more ab
 
 By default, tests run on Linux, macOS and Windows with the Python and Qt versions of the VFX Reference Platform. Each OS uses its `-latest` runner image, unless a Python version is not available on it. See `platforms` in [internal/run-tests.yml](https://github.com/shotgunsoftware/tk-ci-tools/blob/master/internal/run-tests.yml) for the default values.
 
-To test with other platforms, override `platforms` in `run_tests_parameters`. Platform names must be unique and only use letters, digits, spaces, dots and hyphens: they make the test job names. Each platform runs on Linux, macOS and Windows with their `-latest` image. List an OS in `os_versions` only to use another image for it, or `skip` to not test on it. For example, to test Python 3.12 and Python 3.9, skipping macOS for 3.12:
+To test with other platforms, override `platforms` in `run_tests_parameters`. Platform names only use letters, digits, spaces, dots and hyphens, and must stay unique once spaces, dots and hyphens are replaced with underscores (`Python 3.9` and `Python-3.9` clash): they make the test job names. Each platform runs on Linux, macOS and Windows with their `-latest` image. List an OS in `os_versions` only to use another image for it, or `skip` to not test on it. For example, to test Python 3.12 and Python 3.9, skipping macOS for 3.12:
 
 ```yaml
 jobs:

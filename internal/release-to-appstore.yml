@@ -73,13 +73,16 @@ steps:
     targetType: inline
     script: |
         # The latest GitHub release goes to customers, other tags stay Pending QA.
+        # Build.SourceBranchName may not match tags such as v1.2.3-hotfix,
+        # so take it from the full ref, like the latest release check does.
+        tag="${BUILD_SOURCEBRANCH#refs/tags/}"
         production_ready_option=""
         if [ "${IS_LATEST_RELEASE}" = "true" ]; then
             production_ready_option="--production-ready"
         fi
 
         if [ $(Build.DefinitionName) = tk-core ]; then
-            python ../release_scripts/app_store/core_to_app_store.py --tag $(Build.SourceBranchName) ${production_ready_option}
+            python ../release_scripts/app_store/core_to_app_store.py --tag "${tag}" ${production_ready_option}
         else
-            python ../release_scripts/app_store/bundle_to_app_store.py --repository $(Build.DefinitionName) --bundle-type "${BUNDLE_TYPE}" --tag $(Build.SourceBranchName) ${production_ready_option}
+            python ../release_scripts/app_store/bundle_to_app_store.py --repository $(Build.DefinitionName) --bundle-type "${BUNDLE_TYPE}" --tag "${tag}" ${production_ready_option}
         fi
