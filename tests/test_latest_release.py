@@ -8,6 +8,7 @@
 # agreement to the Shotgun Pipeline Toolkit Source Code License. All rights
 # not expressly granted therein are reserved by Shotgun Software Inc.
 
+import http.client
 import io
 import json
 import types
@@ -84,6 +85,15 @@ def test_github_unreachable(latest_release: types.ModuleType) -> None:
 
     result, _ = _is_latest(latest_release, [_http_error(500)] * 3)
     assert not result
+
+
+def test_interrupted_response(latest_release: types.ModuleType) -> None:
+    """A response cut off by the network is retried like other errors."""
+    result, urlopen = _is_latest(
+        latest_release, [http.client.IncompleteRead(b""), _response("v1.2.3")]
+    )
+    assert result
+    assert urlopen.call_count == 2
 
 
 @pytest.fixture(scope="module")

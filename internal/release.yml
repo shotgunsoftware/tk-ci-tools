@@ -16,10 +16,21 @@ parameters:
   # to the Shotgun team and cannot be accessed by external organizations. This is meant
   # for internal use by the team for testing and should not be modified otherwise.
   release_repo_ref: master
+  # Same values as in build-pipeline.yml, to know which validation jobs exist.
+  has_ui_resources: true
+  has_unit_tests: true
 
 jobs:
 - job: release_toolkit_bundle
   displayName: Release Toolkit bundle
+  # Only release a tag that passed validation and every test job.
+  # build_documentation is skipped for tags, so it is not listed.
+  dependsOn:
+  - code_style_validation
+  - ${{ if eq(parameters.has_ui_resources, true) }}:
+    - png_resources_validation
+  - ${{ if eq(parameters.has_unit_tests, true) }}:
+    - unit_tests_succeeded
   pool:
     vmImage: ubuntu-latest
   steps:
@@ -71,10 +82,10 @@ jobs:
       env:
         GH_ACCESS_TOKEN: $(GITHUB_ACCESS_TOKEN)
         REPOSITORY: $(Build.DefinitionName)
-        TAG: $(Build.SourceBranchName)
       inputs:
         scriptSource: inline
         script: |
+          import http.client
           import json
           import os
           import time
@@ -113,7 +124,7 @@ jobs:
               for attempt in range(1, attempts + 1):
                   try:
                       latest_tag = get_latest_release_tag(repository, token)
-                  except (OSError, KeyError, ValueError) as e:
+                  except (OSError, http.client.HTTPException, KeyError, ValueError) as e:
                       print(f"Could not get the latest release of {repository}: {e}")
                   else:
                       if latest_tag == tag:
@@ -128,7 +139,8 @@ jobs:
 
           if __name__ == "__main__":
               repository = os.environ["REPOSITORY"]
-              tag = os.environ["TAG"]
+              # The full tag, e.g. 'v1.2.3-rc1', like the tag validation above.
+              tag = os.environ["BUILD_SOURCEBRANCH"][len("refs/tags/"):]
               is_latest = is_latest_release(repository, tag, os.environ["GH_ACCESS_TOKEN"])
 
               if is_latest:

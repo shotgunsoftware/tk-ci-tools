@@ -173,3 +173,5 @@ jobs:
       parameters:
         tk_toolchain_ref: ${{ parameters.tk_toolchain_ref }}
         release_repo_ref: ${{ parameters.release_repo_ref }}
+        has_ui_resources: ${{ parameters.has_ui_resources }}
+        has_unit_tests: ${{ parameters.has_unit_tests }}

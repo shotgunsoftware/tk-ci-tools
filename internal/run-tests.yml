@@ -138,6 +138,8 @@ jobs:
         - ${{ if ne(coalesce(platform.os_versions[os_version.name], os_version.image), 'skip') }}:
           - template: run-tests-with.yml
             parameters:
+              # Same name as in the dependsOn of unit_tests_succeeded below.
+              job_name: ${{ format('tests_{0}_{1}', replace(replace(replace(platform.name, ' ', '_'), '.', '_'), '-', '_'), os_version.name) }}
               os_name: ${{ os_version.name }}
               python_version: ${{ platform.python_version }}
               qt_wrapper: ${{ platform.qt_wrapper }}
@@ -154,3 +156,23 @@ jobs:
               pre_steps: ${{ parameters.pre_steps }}
               env: ${{ parameters.env }}
               pytest_args: ${{ parameters.pytest_args }}
+
+    # The release job depends on this job, so a tag is only released when every
+    # test job succeeded. Job names can't be wildcards, and the release job can't
+    # know the test matrix, which is resolved here.
+    - ${{ if startsWith( variables['Build.SourceBranch'], 'refs/tags/' ) }}:
+      - job: unit_tests_succeeded
+        displayName: Unit tests succeeded
+        dependsOn:
+        - ${{ each platform in parameters.platforms }}:
+          - ${{ each os_version in parameters.os_versions }}:
+            - ${{ if ne(coalesce(platform.os_versions[os_version.name], os_version.image), 'skip') }}:
+              # Same name as the job_name of run-tests-with.yml above.
+              - ${{ format('tests_{0}_{1}', replace(replace(replace(platform.name, ' ', '_'), '.', '_'), '-', '_'), os_version.name) }}
+        # Agentless: waits for the test jobs without using an agent.
+        pool: server
+        steps:
+        - task: Delay@1
+          displayName: Wait for no time
+          inputs:
+            delayForMinutes: '0'
