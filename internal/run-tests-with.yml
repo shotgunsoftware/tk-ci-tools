@@ -16,6 +16,10 @@ parameters:
   # All parameters are mandatory: run-tests.yml provides them all, including
   # the default values.
 
+  - name: job_name
+    type: string
+    # Unique name of the job, so the release job can depend on it.
+
   - name: os_name
     type: string
     # Pretty name for the OS.
@@ -93,7 +97,7 @@ parameters:
     # List of extra arguments for pytest, e.g. [--reruns, '1'].
 
 jobs:
-- job:
+- job: ${{ parameters.job_name }}
   displayName: ${{ parameters.os_name }} - Python ${{ parameters.python_version }}
   pool:
     vmImage: ${{ parameters.vm_image }}

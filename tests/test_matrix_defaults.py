@@ -16,6 +16,7 @@ the expanded matrix. They catch mistakes in the default values instead.
 """
 
 import os
+import re
 import typing
 
 import pytest
@@ -85,3 +86,22 @@ def test_overrides_exist(run_tests_parameters: typing.Dict[str, typing.Any]) -> 
         "pytest_args",
     }
     assert documented <= set(run_tests_parameters)
+
+
+def test_job_names(run_tests_parameters: typing.Dict[str, typing.Any]) -> None:
+    """
+    The default platforms make valid and unique test job names, as built by
+    the job_name expression of run-tests.yml.
+    """
+    job_names = [
+        "tests_{0}_{1}".format(
+            platform["name"].replace(" ", "_").replace(".", "_").replace("-", "_"),
+            os_version["name"],
+        )
+        for platform in run_tests_parameters["platforms"]
+        for os_version in run_tests_parameters["os_versions"]
+    ]
+    for job_name in job_names:
+        # Azure Pipelines job names: letters, digits and underscores.
+        assert re.fullmatch(r"[A-Za-z0-9_]+", job_name), job_name
+    assert len(job_names) == len(set(job_names))
