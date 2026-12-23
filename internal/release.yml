@@ -146,6 +146,13 @@ jobs:
               if is_latest:
                   print(f"{tag} is the latest release of {repository}.")
               else:
+                  banner = "-" * 72
+                  print(banner)
+                  print(f"{tag} is NOT the latest GitHub release of {repository}.")
+                  print("Its App Store version stays Pending QA and it is NOT announced.")
+                  print("If this tag should be released to customers, check that its GitHub")
+                  print("release is published and marked as latest, then run this build again.")
+                  print(banner)
                   print(
                       "##vso[task.logissue type=warning]"
                       f"{tag} is not the latest release of {repository}: "
@@ -184,4 +191,4 @@ jobs:
 
     # Announces the latest release and publishes its documentation. Last, so a
     # failure does not prevent the configurations from being updated.
-    - template: release-toolkit-component.yml
+    - template: announce-release-and-publish-documentation.yml
